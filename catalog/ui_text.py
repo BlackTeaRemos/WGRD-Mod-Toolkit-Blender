@@ -1,0 +1,11 @@
+class UiText:
+    TAG_GROUP_LOD = "Detail Level"
+    TAG_GROUP_PARTS = "Moving Parts"
+    TAG_GROUP_SURFACES = "Special Surfaces"
+    TAG_LOD_BUTTON = "LOD {tier}"
+    TAG_REMOVE = "Remove"
+    TAG_UNKNOWN_ROLE = "Unknown role"
+    TAG_UNKNOWN_LOD = "Invalid detail level"
+    TAG_SIDE_LEFT = "Left"
+    TAG_SIDE_RIGHT = "Right"
+    TAG_SIDE_CENTRE = "Centre"

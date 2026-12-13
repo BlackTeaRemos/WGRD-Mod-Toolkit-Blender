@@ -1,0 +1,88 @@
+name: Package Blender extension
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    outputs:
+      filename: ${{ steps.metadata.outputs.filename }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Read extension metadata
+        id: metadata
+        shell: python
+        run: |
+          import os
+          import pathlib
+          import re
+          import tomllib
+
+          manifest = tomllib.loads(pathlib.Path("blender_manifest.toml").read_text(encoding="utf-8"))
+          identifier = manifest["id"]
+          version = manifest["version"]
+          if not re.fullmatch(r"[a-z][a-z0-9_]*", identifier):
+              raise SystemExit("Invalid extension identifier")
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+              raise SystemExit("Expected a numeric major.minor.patch version")
+          if os.environ["GITHUB_REF_TYPE"] == "tag" and os.environ["GITHUB_REF_NAME"] != f"v{version}":
+              raise SystemExit(f"Expected tag v{version}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"filename={identifier}-{version}.zip", file=output)
+
+      - name: Install verified Blender archive
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        run: |
+          archive=blender-4.2.16-linux-x64.tar.xz
+          curl --fail --location --retry 3 --output "$archive" "https://download.blender.org/release/Blender4.2/$archive"
+          echo "6dc0d6ec78df388ab0452b83b86a8bd77e7e02635030d86bd70b6479f87ca2c5  $archive" | sha256sum --check -
+          tar -xf "$archive"
+          echo "$RUNNER_TEMP/blender-4.2.16-linux-x64" >> "$GITHUB_PATH"
+
+      - name: Build and validate the extension
+        shell: bash
+        env:
+          PACKAGE_NAME: ${{ steps.metadata.outputs.filename }}
+        run: |
+          package="$RUNNER_TEMP/$PACKAGE_NAME"
+          blender --background --factory-startup --command extension build --output-filepath "$package"
+          blender --background --factory-startup --command extension validate "$package"
+          sha256sum "$package"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blender-extension
+          path: ${{ runner.temp }}/${{ steps.metadata.outputs.filename }}
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: blender-extension
+      - name: Publish installable ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_NAME: ${{ needs.package.outputs.filename }}
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$PACKAGE_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "WGRD Mod Toolkit for Blender $GITHUB_REF_NAME" --generate-notes
