@@ -1,5 +1,7 @@
 # WGRD Mod Toolkit - Blender Extension
 
+[![Support WGRD Mod Toolkit on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/J3Z02A8IZ4)
+
 Requires Blender 4.2 or newer.
 
 ## Installing
